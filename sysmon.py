@@ -16,6 +16,7 @@ import math
 import os
 import plistlib
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -228,6 +229,17 @@ def demo_disks():
     ]
 
 
+def svc_installed():
+    """True if the configured service app / launchd agent is present on this machine."""
+    if SVC_APP:
+        home = os.path.expanduser("~")
+        if any(os.path.isdir(os.path.join(d, SVC_APP + ".app"))
+               for d in ("/Applications", "/System/Applications", home + "/Applications")):
+            return True
+        return shutil.which(SVC_APP.lower()) is not None or bool(Monitor.app_procs())
+    return os.path.exists(os.path.expanduser(f"~/Library/LaunchAgents/{SVC_LABEL}.plist"))
+
+
 class Monitor(QWidget):
     def __init__(self):
         super().__init__()
@@ -236,7 +248,8 @@ class Monitor(QWidget):
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setWindowTitle("sysmon")
         self.demo = DEMO
-        self.svc_enabled = bool(SVC_LABEL or SVC_APP)
+        self.svc_configured = bool(SVC_LABEL or SVC_APP)
+        self.svc_installed = svc_installed() if self.svc_configured else False
         self.cfg = {}
         if not self.demo:
             try:
@@ -282,7 +295,7 @@ class Monitor(QWidget):
         self.svc_busy_until = 0.0
         self.svc_ram = 0.0
         self.btn_rect = QRectF(W - 14 - 64, 0, 64, 20)
-        if self.svc_enabled and not self.demo:
+        if self.svc_configured and not self.demo:
             threading.Thread(target=self.svc_poll, daemon=True).start()
 
         self._save_timer = QTimer(self)
@@ -425,9 +438,15 @@ class Monitor(QWidget):
         return [pr for pr in psutil.process_iter(["name", "memory_info"])
                 if (pr.info["name"] or "").lower() == want]
 
+    @property
+    def svc_enabled(self):
+        """Show the service section only if the app/agent exists on this machine."""
+        return self.svc_configured and (self.svc_installed or self.demo)
+
     def svc_poll(self):
         while True:
             try:
+                self.svc_installed = svc_installed()
                 procs = []
                 if SVC_APP:
                     procs = self.app_procs()

@@ -54,7 +54,7 @@ sysmon.py [--service-app APP | --service-label LABEL] [--service-title TEXT]
 
 Each also exists as an environment variable (`SYSMON_SERVICE_LABEL`, `SYSMON_SERVICE_TITLE`, ...). For an app, the button runs `open -g -j -a APP` and stops it by terminating its processes. For a launchd agent it runs `launchctl kickstart` / `launchctl kill SIGTERM`; an agent with `KeepAlive` will be restarted by launchd after a stop.
 
-Example, an on/off button for a local LLM served by Ollama:
+The service section only appears when the app (or the launchd agent's plist) exists on the machine, so the same command is harmless on a Mac without it. Example, an on/off button for a local LLM served by Ollama:
 
 ```bash
 ./install.sh --autostart --service-app Ollama --service-title "LOCAL LLM" \
